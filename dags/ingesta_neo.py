@@ -51,6 +51,10 @@ OBLIGATORIAS = ["fecha", "id", "nombre", "es_peligroso", "diametro_min_km",
 NUMERICAS = ["diametro_min_km", "diametro_max_km", "velocidad_km_s", "distancia_km"]
 UMBRAL_RECHAZO = 0.10   # si se apartan más del 10 % de las filas de una ventana, se frena
 
+# Modo demo / defensa: archivos JSON con el MISMO formato que la respuesta de la API.
+DEMO_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "demo")
+MARCA_DEMO = "_origen"   # se agrega a cada objeto leído de archivo (queda en raw)
+
 
 def _esquema():
     """Esquema fijo de bronze. Si una corrida infiriera otro tipo (por ejemplo,
@@ -154,6 +158,12 @@ def _pedir_ventana(inicio: date, fin: date, session=None) -> dict:
         cuerpo = r.json()
     except ValueError as e:
         raise ErrorPermanente("La API respondió 200 pero el cuerpo no es JSON.") from e
+    return _validar_cuerpo(cuerpo, inicio, fin)
+
+
+def _validar_cuerpo(cuerpo, inicio: date, fin: date) -> dict:
+    """Controles de forma sobre el cuerpo de la respuesta (de la API o de un archivo):
+    que tenga near_earth_objects y que el conteo coincida con element_count."""
     por_fecha = cuerpo.get("near_earth_objects") if isinstance(cuerpo, dict) else None
     if not isinstance(por_fecha, dict):
         raise ErrorPermanente("Respuesta sin 'near_earth_objects': cambió el formato de la API.")
@@ -270,7 +280,7 @@ def _a_tipos(df):
     return out[COLUMNAS], motivo
 
 
-def extraer(inicio: date, fin: date, session=None, dormir=time.sleep) -> "pd.DataFrame":
+def extraer(inicio: date, fin: date, session=None, dormir=time.sleep, archivo=None) -> "pd.DataFrame":
     """Trae de la API los acercamientos con fecha en [inicio, fin], en ventanas de 7 días.
 
     Si una ventana falla (después de los reintentos), la excepción se propaga:
@@ -283,6 +293,16 @@ def extraer(inicio: date, fin: date, session=None, dormir=time.sleep) -> "pd.Dat
         return pd.DataFrame(columns=COLUMNAS)
     ts = datetime.now(timezone.utc).isoformat()   # solo auditoría: no decide qué traer
     filas, desde = [], inicio
+    if archivo is not None:
+        # Modo demo: mismo camino que la API (validación de cuerpo, aplanado, controles
+        # de forma, MERGE), pero el origen es un archivo. Cada objeto queda marcado en raw.
+        por_fecha = leer_archivo(archivo, inicio, fin)
+        origen = "archivo:" + os.path.basename(archivo)
+        for f, neos in por_fecha.items():
+            if inicio.isoformat() <= f <= fin.isoformat():
+                filas += [_aplanar(f, {**neo, MARCA_DEMO: origen}, ts) for neo in neos]
+        log.info("Archivo %s, %s..%s: %d acercamientos", os.path.basename(archivo), inicio, fin, len(filas))
+        return pd.DataFrame(filas, columns=COLUMNAS)
     while desde <= fin:
         hasta = min(desde + timedelta(days=MAX_DIAS_POR_PEDIDO - 1), fin)
         por_fecha = _pedir_con_reintentos(desde, hasta, session, dormir)
@@ -300,6 +320,54 @@ def extraer(inicio: date, fin: date, session=None, dormir=time.sleep) -> "pd.Dat
 # ---------------------------------------------------------------------------
 # 3. Validación ("datos raros")
 # ---------------------------------------------------------------------------
+def ruta_demo(nombre: str) -> str:
+    """Valida el nombre de un archivo de demo: solo un .json dentro de dags/demo/."""
+    if not nombre or os.path.basename(nombre) != nombre or not nombre.endswith(".json"):
+        raise ErrorPermanente(f"Archivo de demo inválido: {nombre!r}. Tiene que ser el nombre de un "
+                              ".json dentro de dags/demo/ (sin carpetas).")
+    ruta = os.path.join(DEMO_DIR, nombre)
+    if not os.path.isfile(ruta):
+        raise ErrorPermanente(f"No existe dags/demo/{nombre}.")
+    return ruta
+
+
+def leer_archivo(ruta: str, inicio: date, fin: date) -> dict:
+    """Lee un JSON con el formato de la respuesta de /feed y le aplica los mismos
+    controles que a la API."""
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            cuerpo = json.load(f)
+    except (OSError, ValueError) as e:
+        raise ErrorDatos(f"El archivo {os.path.basename(ruta)} no se puede leer como JSON: {e}") from e
+    return _validar_cuerpo(cuerpo, inicio, fin)
+
+
+def limpiar_demo(path: str | None = None) -> dict:
+    """Borra de bronze (y de rechazos) lo que entró por archivo de demo.
+
+    Devuelve las fechas afectadas: si un objeto de demo PISÓ un acercamiento real
+    (mismo id y fecha), hay que volver a ingerir esas fechas desde la API.
+    """
+    from deltalake import DeltaTable
+    from deltalake.exceptions import TableNotFoundError
+
+    pred = f"raw LIKE '%\"{MARCA_DEMO}\": \"archivo:%'"
+    res = {"borradas_bronze": 0, "borradas_rechazos": 0, "fechas": []}
+    for clave, p in (("borradas_bronze", path or bronze_path()), ("borradas_rechazos", rechazos_path(path))):
+        try:
+            dt = DeltaTable(p, storage_options=storage_options())
+        except TableNotFoundError:
+            continue
+        df = dt.to_pandas(columns=["fecha", "raw"])
+        marcadas = df[df["raw"].fillna("").str.contains(f'"{MARCA_DEMO}": "archivo:', regex=False)]
+        if len(marcadas):
+            dt.delete(pred)
+            res[clave] = len(marcadas)
+            res["fechas"] = sorted(set(res["fechas"]) | set(marcadas["fecha"].dropna()))
+    log.info("Limpieza de demo: %s", res)
+    return res
+
+
 def separar_invalidas(df):
     """Regla "frenar o seguir" (antes de escribir en bronze):
 
@@ -481,10 +549,13 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Ingesta NASA NeoWs -> bronze para un rango de fechas")
     p.add_argument("--inicio", required=True)
     p.add_argument("--fin", required=True)
+    p.add_argument("--archivo", default=None,
+                   help="Modo demo: nombre de un .json en dags/demo/ (formato de la API) en vez de la API")
     a = p.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s · %(message)s")
     try:
-        res = ingerir_rango(date.fromisoformat(a.inicio), date.fromisoformat(a.fin))
+        kw = {"archivo": ruta_demo(a.archivo)} if a.archivo else {}
+        res = ingerir_rango(date.fromisoformat(a.inicio), date.fromisoformat(a.fin), **kw)
         print("RESULTADO", json.dumps(res))
     except ErrorPermanente as e:
         log.error("Falla PERMANENTE: %s", e)

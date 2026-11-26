@@ -4,3 +4,4 @@
 (^|/)ingesta_neo\.py$
 (^|/)publicar_gold_neo\.py$
 \.ipynb_checkpoints
+(^|/)demo/

@@ -109,7 +109,11 @@ def _extraer(data_interval_start, data_interval_end, dag_run=None, **_):
     print(f"Período a procesar: {inicio} → {fin}  "
           f"(origen: {'configuración manual' if conf else 'intervalo de Airflow'})")
     # La ingesta en sí corre con el python del venv (ahí están deltalake y pandas)
-    salida = _correr([PYTHON, "ingesta_neo.py", "--inicio", str(inicio), "--fin", str(fin)])
+    cmd = [PYTHON, "ingesta_neo.py", "--inicio", str(inicio), "--fin", str(fin)]
+    if conf.get("archivo"):   # modo demo / defensa: lee dags/demo/<archivo> en vez de la API
+        cmd += ["--archivo", str(conf["archivo"])]
+        print(f"MODO DEMO: los datos salen de demo/{conf['archivo']}, no de la API.")
+    salida = _correr(cmd)
     # El resumen (extraidas, insertadas, actualizadas) queda en XCom, visible en la UI
     import json
     return next((json.loads(l[len("RESULTADO "):]) for l in salida.splitlines()
@@ -148,6 +152,10 @@ with DAG(
                         description="Para reprocesar un período pasado. Dejar vacío para una corrida normal."),
         "fin": Param(None, type=["null", "string"], format="date", title="Hasta (opcional)",
                      description="Último día del período a reprocesar (inclusive)."),
+        "archivo": Param(None, type=["null", "string"], title="Archivo de demo (opcional)",
+                         description="Nombre de un .json en dags/demo/ con el formato de la API. "
+                                     "Si se completa, se lee ese archivo en vez de la API "
+                                     "(hay que completar Desde y Hasta)."),
     },
 ) as dag:
 
