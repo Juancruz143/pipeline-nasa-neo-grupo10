@@ -1,0 +1,9 @@
+ingdatos:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      # En Jupyter: dbt/warehouse.duckdb. En Airflow: /tmp/dbt_grupo10/warehouse.duckdb
+      # (Airflow es otro usuario y no puede escribir en las carpetas creadas desde Jupyter).
+      path: "{{ env_var('DUCKDB_PATH', 'warehouse.duckdb') }}"
+      threads: 1

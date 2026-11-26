@@ -1,0 +1,97 @@
+version: 2
+
+models:
+  - name: stg_neo_acercamientos
+    description: >
+      Silver · hechos. Cada fila es un acercamiento de un asteroide a la Tierra en un día:
+      tipado, sin valores físicamente imposibles y sin repetidos (si un acercamiento se
+      ingirió más de una vez, queda la versión más reciente).
+    columns:
+      - name: acercamiento_sk
+        description: "Clave única del acercamiento: id del asteroide + fecha. Identifica un evento."
+        data_tests: [not_null, unique]
+      - name: id_asteroide
+        description: "Asteroide que se acercó. Se cruza con stg_neo_asteroides para obtener nombre, tamaño y tipo de órbita."
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('stg_neo_asteroides')
+              field: id_asteroide
+      - name: fecha
+        description: "Día en que ocurrió el acercamiento (fecha calendario según la NASA)."
+        data_tests: [not_null]
+      - name: velocidad_km_s
+        description: "Velocidad del asteroide relativa a la Tierra en el acercamiento, en kilómetros por segundo."
+        data_tests:
+          - not_null
+          - en_rango: {minimo: 0.1, maximo: 100}
+      - name: distancia_km
+        description: "Distancia mínima entre el asteroide y la Tierra en ese acercamiento, en kilómetros."
+        data_tests:
+          - not_null
+          - en_rango: {minimo: 1, maximo: 74800000}   # el feed lista acercamientos de hasta ~0,5 UA
+          # 1 distancia lunar de la NASA = 384.570,36 km (verificado en las 476 filas reales)
+          - coherente_con: {expresion: "distancia_lunar_api * 384570.36", tolerancia: 0.02}
+      - name: distancia_lunar
+        description: "La misma distancia expresada en distancias Tierra-Luna (1 = 384.400 km). Más fácil de leer: 5 significa 'cinco veces más lejos que la Luna'."
+      - name: distancia_lunar_api
+        description: >
+          Control. La misma distancia en distancias lunares, tal como la informa la API.
+          Si distancia_km no coincide con esta columna (±2 %), algo se invirtió.
+      - name: velocidad_km_h_api
+        description: >
+          Control. La velocidad en km/h según la API. Tiene que ser velocidad_km_s × 3600 (±2 %).
+        data_tests:
+          - coherente_con: {expresion: "velocidad_km_s * 3600", tolerancia: 0.02}
+      - name: fecha_instante_api
+        description: >
+          Control. Fecha del instante exacto del acercamiento (epoch de la API, en UTC).
+          Tiene que ser la misma que la fecha del acercamiento.
+      - name: cuerpo_orbitado
+        description: "Cuerpo al que se acerca el asteroide. En este dataset debería ser siempre 'Earth'."
+        data_tests:
+          - accepted_values:
+              values: ['Earth']
+              config:
+                severity: warn   # si aparece otro, avisa pero no frena el pipeline
+      - name: ingestado_en
+        description: "Cuándo se ingirió la versión de la fila que quedó en silver (UTC)."
+
+  - name: stg_neo_asteroides
+    description: >
+      Silver · catálogo. Una fila por asteroide con sus propiedades, que no cambian de un
+      acercamiento a otro: nombre, si su órbita es potencialmente peligrosa, brillo y tamaño
+      estimado. Se toma la información más reciente que publicó la NASA.
+    columns:
+      - name: id_asteroide
+        description: "Identificador del asteroide en la base de la NASA."
+        data_tests: [not_null, unique]
+      - name: nombre
+        description: "Designación del asteroide, sin los paréntesis con que la manda la API (ej.: 2001 UP)."
+        data_tests: [not_null]
+      - name: nombre_original
+        description: "Designación tal como llegó de la API (ej.: (2001 UP))."
+      - name: es_peligroso
+        description: >
+          True si la NASA clasifica la ÓRBITA del asteroide como potencialmente peligrosa (por su
+          tamaño y por cuánto puede acercarse a la órbita terrestre). No dice que un acercamiento
+          puntual haya sido peligroso: para eso mirar la distancia.
+        data_tests: [not_null]
+      - name: en_lista_sentry
+        description: "True si el asteroide está en Sentry, el sistema de la NASA que sigue objetos con probabilidad de impacto no nula."
+      - name: magnitud_absoluta_h
+        description: "Brillo intrínseco del asteroide. Cuanto MENOR el número, más grande es el objeto. Es la base de la estimación del diámetro."
+        data_tests:
+          - en_rango: {minimo: 5, maximo: 40}
+      - name: diametro_estimado_min_m
+        description: "Diámetro estimado, extremo inferior, en metros. Es una estimación a partir del brillo, no una medición."
+        data_tests:
+          - en_rango: {minimo: 0, maximo: 100000}
+      - name: diametro_estimado_max_m
+        description: "Diámetro estimado, extremo superior, en metros."
+      - name: diametro_estimado_medio_m
+        description: "Punto medio del rango de diámetro estimado, en metros. Útil para ordenar o graficar; no es un tamaño medido."
+      - name: url_jpl
+        description: "Ficha del asteroide en el sitio del JPL (NASA), para consultar más detalle."
+      - name: actualizado_en
+        description: "Cuándo se ingirió la información del asteroide que quedó en el catálogo (UTC)."

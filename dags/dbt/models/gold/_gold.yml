@@ -1,0 +1,77 @@
+version: 2
+
+models:
+  - name: fct_neo_semanal
+    description: >
+      Gold. Resumen semanal de acercamientos de asteroides a la Tierra, listo para el tablero.
+      Responde: ¿cuántos asteroides pasan cerca cada semana, cuántos tienen órbita
+      potencialmente peligrosa y qué tan cerca pasó el más cercano? Una fila por semana.
+      Para comparar semanas entre sí, filtrar semana_completa = true.
+    columns:
+      - name: semana
+        description: "Lunes de la semana (las semanas van de lunes a domingo)."
+        data_tests: [not_null, unique]
+      - name: anio
+        description: "Año de la semana."
+      - name: semana_del_anio
+        description: "Número de semana del año (ISO, 1 a 53)."
+      - name: dias_con_datos
+        description: "Cuántos días de esa semana están cargados (de 1 a 7)."
+      - name: semana_completa
+        description: "True si la semana tiene los 7 días cargados. Las semanas incompletas (la primera y la actual) no se deben comparar con las demás."
+        data_tests: [not_null]
+      - name: acercamientos
+        description: "Cantidad de acercamientos de asteroides a la Tierra en la semana."
+        data_tests:
+          - not_null
+          - en_rango: {minimo: 1, maximo: 1000}
+      - name: acercamientos_previo
+        description: "Acercamientos de la semana anterior (vacío en la primera semana)."
+      - name: var_pct_semanal
+        description: "Variación porcentual de acercamientos respecto de la semana anterior. Solo tiene sentido si ambas semanas están completas."
+      - name: asteroides_distintos
+        description: "Cuántos asteroides distintos se acercaron en la semana."
+      - name: acercamientos_de_peligrosos
+        description: "Cuántos de los acercamientos fueron de asteroides con órbita potencialmente peligrosa."
+      - name: pct_peligrosos
+        description: "Porcentaje de los acercamientos de la semana que corresponden a asteroides con órbita potencialmente peligrosa."
+      - name: distancia_min_lunar
+        description: "Distancia del acercamiento más cercano de la semana, en distancias lunares."
+      - name: distancia_prom_lunar
+        description: "Distancia promedio de los acercamientos de la semana, en distancias lunares."
+      - name: velocidad_prom_km_s
+        description: "Velocidad relativa promedio de los acercamientos de la semana, en km/s."
+
+  - name: fct_neo_features_diarias
+    description: >
+      Gold · features. Variables derivadas por día que un modelo podría usar para predecir
+      (por ejemplo, cuántos acercamientos habrá mañana). Definidas una sola vez, acá.
+      Sin fuga temporal: el valor de cada día se calcula solo con ese día y los anteriores.
+      Las ventanas son de días de calendario; dias_en_ventana_7d dice cuántos días tenían datos.
+    columns:
+      - name: fecha
+        description: "Día al que corresponden los features."
+        data_tests: [not_null, unique]
+      - name: acercamientos
+        description: "Acercamientos de asteroides a la Tierra ese día."
+        data_tests:
+          - not_null
+          - en_rango: {minimo: 1, maximo: 200}
+      - name: acercamientos_peligrosos
+        description: "Cuántos de esos acercamientos fueron de asteroides con órbita potencialmente peligrosa."
+      - name: dias_en_ventana_7d
+        description: "Cuántos de los últimos 7 días (incluido este) tienen datos. Si es menor a 7, el promedio móvil se calculó con menos días."
+        data_tests:
+          - en_rango: {minimo: 1, maximo: 7}
+      - name: acercamientos_prom_7d
+        description: "Promedio de acercamientos por día en los últimos 7 días, incluido este. Feature de tendencia."
+      - name: acercamientos_dia_anterior
+        description: "Acercamientos del día anterior (vacío si ese día no está cargado)."
+      - name: variacion_vs_dia_anterior
+        description: "Acercamientos de hoy menos los de ayer. Positivo = hoy hubo más."
+      - name: peligrosos_ultimos_30d
+        description: "Acercamientos de asteroides con órbita peligrosa en los últimos 30 días, incluido este."
+      - name: distancia_min_lunar_7d
+        description: "El acercamiento más cercano de los últimos 7 días, en distancias lunares."
+      - name: velocidad_prom_km_s
+        description: "Velocidad relativa promedio de los acercamientos del día, en km/s."

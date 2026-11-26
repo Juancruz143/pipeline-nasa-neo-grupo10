@@ -1,0 +1,17 @@
+version: 2
+
+models:
+  - name: brz_neo_feed
+    description: >
+      Bronze. Vista sobre la tabla Delta que escribe la ingesta (NB02 / DAG): los acercamientos
+      de asteroides tal como los devolvió la API NASA NeoWs, sin limpiar. Una fila por
+      (id, fecha). Incluye el JSON original de cada objeto en `raw`.
+    columns:
+      - name: fecha
+        description: "Día del acercamiento (texto AAAA-MM-DD, tal como lo manda la API)."
+      - name: id
+        description: "Identificador del asteroide en la base de la NASA (texto)."
+      - name: raw
+        description: "Objeto JSON completo devuelto por la API. Permite extraer campos nuevos sin volver a llamarla."
+      - name: ingestado_en
+        description: "Momento (UTC) en que la fila se escribió en bronze. Sirve para quedarse con la versión más reciente."

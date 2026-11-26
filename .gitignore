@@ -1,0 +1,27 @@
+# ── Credenciales: NUNCA al repositorio ──────────────────────────
+.env
+**/.env
+api_key.ipynb
+
+# ── Lo que genera dbt (se reconstruye con dbt build) ─────────────
+**/dbt/target/
+**/dbt/logs/
+**/dbt/dbt_packages/
+*.duckdb
+*.duckdb.wal
+
+# ── Lo que genera el CI ──────────────────────────────────────────
+ci/bronze_muestra.parquet
+
+# ── Python y Jupyter ─────────────────────────────────────────────
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# ── Archivos viejos guardados por las dudas ──────────────────────
+_archivo/
+
+# ── Respaldos locales y borradores ───────────────────────────────
+_respaldo_*/
+Untitled*.ipynb
+**/.user.yml

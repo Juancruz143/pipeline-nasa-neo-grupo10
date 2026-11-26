@@ -1,0 +1,74 @@
+# CI del proyecto · Grupo 10 · NASA NeoWs
+#
+# Corre en cada push y en cada pull request a main. Tres verificaciones, en paralelo:
+#   1. dags   : el DAG se importa sin errores, como lo haría el scheduler de Airflow.
+#   2. ingesta: tests de la ingesta (incremental, idempotencia, errores), sin red ni lake.
+#   3. dbt    : el SQL compila y TODOS los tests de dbt pasan, sobre una muestra de bronze.
+#
+# Para que BLOQUEE (y no sea solo un informe): en GitHub, Settings -> Branches ->
+# Add branch protection rule -> main -> "Require status checks to pass before merging"
+# y marcar los tres jobs de este workflow.
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+jobs:
+  dags:
+    name: DAG importa sin errores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"          # la misma versión que el Airflow del servidor
+      - name: Instalar Airflow 2.9.3 (misma versión que el servidor)
+        run: |
+          pip install -q uv
+          uv pip install --system -q "apache-airflow==2.9.3" \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.9.3/constraints-3.12.txt"
+      - name: Importar los DAGs
+        env:
+          AIRFLOW_HOME: ${{ runner.temp }}/airflow
+          AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+        run: python ci/verificar_dags.py
+
+  ingesta:
+    name: Tests de la ingesta
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias
+        run: pip install -q -r dags/requirements.txt pytest
+      - name: pytest
+        run: pytest -q tests
+
+  dbt:
+    name: dbt compila y los tests pasan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias (las mismas versiones que usa Airflow)
+        run: pip install -q -r dags/requirements.txt
+      - name: Armar la muestra de bronze
+        run: python ci/generar_bronze_muestra.py
+      - name: Validar el SQL (dbt compile)
+        working-directory: dags/dbt
+        env:
+          DUCKDB_PATH: ${{ runner.temp }}/ci.duckdb
+        run: |
+          dbt compile --profiles-dir . --vars '{ci: true}'
+      - name: Construir modelos y correr TODOS los tests (dbt build)
+        working-directory: dags/dbt
+        env:
+          DUCKDB_PATH: ${{ runner.temp }}/ci.duckdb
+        run: |
+          dbt build --profiles-dir . --vars '{ci: true}'

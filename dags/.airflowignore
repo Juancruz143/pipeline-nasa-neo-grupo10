@@ -1,0 +1,6 @@
+# Archivos que Airflow NO debe leer como DAGs.
+# Airflow compara contra grupo10/..., por eso los patrones empiezan con (^|/).
+(^|/)dbt/
+(^|/)ingesta_neo\.py$
+(^|/)publicar_gold_neo\.py$
+\.ipynb_checkpoints

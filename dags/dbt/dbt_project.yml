@@ -1,0 +1,52 @@
+# Proyecto dbt — Ingeniería de Datos, LCD UCA 2026 · Grupo 10
+# Transforma la tabla Delta bronze de acercamientos de asteroides (NASA NeoWs)
+# en las capas silver y gold, sobre DuckDB.
+name: 'proyecto_id'
+version: '1.1.0'
+config-version: 2
+profile: 'ingdatos'
+
+model-paths:  ["models"]
+test-paths:   ["tests"]
+macro-paths:  ["macros"]
+target-path:  "target"
+clean-targets: ["target", "dbt_packages"]
+
+vars:
+  # Ruta de la tabla Delta bronze que escribe la ingesta (NB02 / DAG).
+  # El bucket sale de la variable de entorno MINIO_BUCKET (servidor: grupo10; local: lake).
+  bronze_neo_path: "s3://{{ env_var('MINIO_BUCKET', 'lake') }}/bronze/neo_feed"
+  # Solo para la demo de la E2: agrega UNA fila absurda a bronze para ver un test fallar.
+  #   dbt build --vars '{inyectar_dato_malo: true}'
+  inyectar_dato_malo: false
+  # Solo en el CI: lee una muestra local en vez del lake.
+  ci: false
+
+# Al arrancar cada comando: extensiones de DuckDB para leer Delta desde S3/MinIO
+# y credenciales del lake, tomadas de variables de entorno (nunca escritas acá).
+on-run-start:
+  # En el CI no hay lake: no se cargan extensiones ni credenciales (ver brz_neo_feed).
+  - "{{ 'select 1' if var('ci', false) else 'INSTALL httpfs' }}"
+  - "{{ 'select 1' if var('ci', false) else 'LOAD httpfs' }}"
+  - "{{ 'select 1' if var('ci', false) else 'INSTALL delta' }}"
+  - "{{ 'select 1' if var('ci', false) else 'LOAD delta' }}"
+  - >-
+    {% if var('ci', false) %} select 1 {% else %}
+    CREATE OR REPLACE SECRET minio_lake (
+      TYPE s3,
+      KEY_ID '{{ env_var('AWS_ACCESS_KEY_ID', 'minioadmin') }}',
+      SECRET '{{ env_var('AWS_SECRET_ACCESS_KEY', 'minioadmin') }}',
+      ENDPOINT '{{ env_var('AWS_ENDPOINT_URL', 'http://minio:9000') | replace('http://', '') | replace('https://', '') }}',
+      USE_SSL false,
+      URL_STYLE 'path',
+      REGION 'us-east-1'
+    ) {% endif %}
+
+models:
+  proyecto_id:
+    bronze:
+      +materialized: view    # no copia datos: siempre muestra la versión actual de la tabla Delta
+    silver:
+      +materialized: view    # liviana: se recalcula al consultarla
+    gold:
+      +materialized: table   # la consulta Metabase: conviene que esté precalculada
