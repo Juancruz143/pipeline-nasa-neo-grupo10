@@ -1,0 +1,95 @@
+version: 2
+
+# Unit tests de dbt: prueban las FÓRMULAS de gold con datos inventados chicos,
+# donde el resultado se puede calcular a mano. No dependen de los datos reales:
+# si alguien cambia una fórmula (por ejemplo, el % de peligrosos o la ventana
+# de 7 días), el test falla aunque los datos de la NASA no hayan cambiado.
+# Correr solo estos:  dbt test --profiles-dir . --select test_type:unit
+
+unit_tests:
+
+  - name: semanal_cuenta_porcentajes_y_variacion
+    description: >
+      Semana 1 (lun 05/10): 4 acercamientos en 3 días, de 3 asteroides; el asteroide 1
+      es peligroso y pasa 2 veces -> 2 de 4 = 50 %. Semana incompleta (3 de 7 días).
+      Semana 2 (lun 12/10): 7 días con 1 acercamiento cada uno -> semana completa;
+      1 peligroso de 7 = 14,3 %; variación contra la semana 1: (7 - 4) / 4 = +75 %.
+      El asteroide 10 no está en el catálogo: no cuenta como peligroso.
+    model: fct_neo_semanal
+    given:
+      - input: ref('stg_neo_acercamientos')
+        rows:
+          - {fecha: 2026-10-05, id_asteroide: '1', distancia_lunar: 10.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-05, id_asteroide: '2', distancia_lunar: 2.0,  velocidad_km_s: 20.0}
+          - {fecha: 2026-10-06, id_asteroide: '1', distancia_lunar: 30.0, velocidad_km_s: 30.0}
+          - {fecha: 2026-10-08, id_asteroide: '3', distancia_lunar: 6.0,  velocidad_km_s: 20.0}
+          - {fecha: 2026-10-12, id_asteroide: '4',  distancia_lunar: 1.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-13, id_asteroide: '5',  distancia_lunar: 2.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-14, id_asteroide: '6',  distancia_lunar: 3.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-15, id_asteroide: '7',  distancia_lunar: 4.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-16, id_asteroide: '8',  distancia_lunar: 5.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-17, id_asteroide: '9',  distancia_lunar: 6.0, velocidad_km_s: 10.0}
+          - {fecha: 2026-10-18, id_asteroide: '10', distancia_lunar: 7.0, velocidad_km_s: 10.0}
+      - input: ref('stg_neo_asteroides')
+        rows:
+          - {id_asteroide: '1', es_peligroso: true}
+          - {id_asteroide: '2', es_peligroso: false}
+          - {id_asteroide: '3', es_peligroso: false}
+          - {id_asteroide: '4', es_peligroso: true}
+          - {id_asteroide: '5', es_peligroso: false}
+          - {id_asteroide: '6', es_peligroso: false}
+          - {id_asteroide: '7', es_peligroso: false}
+          - {id_asteroide: '8', es_peligroso: false}
+          - {id_asteroide: '9', es_peligroso: false}
+    expect:
+      rows:
+        - {semana: 2026-10-05, dias_con_datos: 3, semana_completa: false, acercamientos: 4,
+           acercamientos_previo: null, var_pct_semanal: null, asteroides_distintos: 3,
+           acercamientos_de_peligrosos: 2, pct_peligrosos: 50.0,
+           distancia_min_lunar: 2.0, distancia_prom_lunar: 12.0, velocidad_prom_km_s: 20.0}
+        - {semana: 2026-10-12, dias_con_datos: 7, semana_completa: true, acercamientos: 7,
+           acercamientos_previo: 4, var_pct_semanal: 75.0, asteroides_distintos: 7,
+           acercamientos_de_peligrosos: 1, pct_peligrosos: 14.3,
+           distancia_min_lunar: 1.0, distancia_prom_lunar: 4.0, velocidad_prom_km_s: 10.0}
+
+  - name: features_diarias_ventanas_sin_mirar_el_futuro
+    description: >
+      Días 01/10 (2 acercamientos), 02/10 (1), 04/10 (3) y 09/10 (1); el 03/10 no hay datos.
+      La ventana de 7 días del 04/10 toma 01, 02 y 04 -> promedio (2+1+3)/3 = 2.
+      La del 09/10 toma solo 04 y 09 (del 03 al 09) -> promedio (3+1)/2 = 2, y NO usa
+      días posteriores (sin fuga temporal). "Día anterior" del 04/10 es nulo porque
+      el 03/10 no tuvo datos (no se toma el último día con datos).
+    model: fct_neo_features_diarias
+    given:
+      - input: ref('stg_neo_acercamientos')
+        rows:
+          - {fecha: 2026-10-01, id_asteroide: '1', distancia_lunar: 5.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-01, id_asteroide: '2', distancia_lunar: 3.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-02, id_asteroide: '3', distancia_lunar: 8.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-04, id_asteroide: '4', distancia_lunar: 9.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-04, id_asteroide: '5', distancia_lunar: 9.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-04, id_asteroide: '6', distancia_lunar: 9.0,  velocidad_km_s: 10.0}
+          - {fecha: 2026-10-09, id_asteroide: '7', distancia_lunar: 20.0, velocidad_km_s: 10.0}
+      - input: ref('stg_neo_asteroides')
+        rows:
+          - {id_asteroide: '1', es_peligroso: true}
+          - {id_asteroide: '2', es_peligroso: false}
+          - {id_asteroide: '3', es_peligroso: false}
+          - {id_asteroide: '4', es_peligroso: true}
+          - {id_asteroide: '5', es_peligroso: false}
+          - {id_asteroide: '6', es_peligroso: false}
+          - {id_asteroide: '7', es_peligroso: true}
+    expect:
+      rows:
+        - {fecha: 2026-10-01, acercamientos: 2, acercamientos_peligrosos: 1, dias_en_ventana_7d: 1,
+           acercamientos_prom_7d: 2.0, acercamientos_dia_anterior: null, variacion_vs_dia_anterior: null,
+           peligrosos_ultimos_30d: 1, distancia_min_lunar_7d: 3.0}
+        - {fecha: 2026-10-02, acercamientos: 1, acercamientos_peligrosos: 0, dias_en_ventana_7d: 2,
+           acercamientos_prom_7d: 1.5, acercamientos_dia_anterior: 2, variacion_vs_dia_anterior: -1,
+           peligrosos_ultimos_30d: 1, distancia_min_lunar_7d: 3.0}
+        - {fecha: 2026-10-04, acercamientos: 3, acercamientos_peligrosos: 1, dias_en_ventana_7d: 3,
+           acercamientos_prom_7d: 2.0, acercamientos_dia_anterior: null, variacion_vs_dia_anterior: null,
+           peligrosos_ultimos_30d: 2, distancia_min_lunar_7d: 3.0}
+        - {fecha: 2026-10-09, acercamientos: 1, acercamientos_peligrosos: 1, dias_en_ventana_7d: 2,
+           acercamientos_prom_7d: 2.0, acercamientos_dia_anterior: null, variacion_vs_dia_anterior: null,
+           peligrosos_ultimos_30d: 3, distancia_min_lunar_7d: 9.0}
