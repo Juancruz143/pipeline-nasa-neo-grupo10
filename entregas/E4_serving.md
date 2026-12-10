@@ -18,7 +18,7 @@ FROM grupo10.fct_neo_semanal ORDER BY semana DESC LIMIT 5;
 
 ## 2. Tablero en Metabase
 
-Dashboard **"Asteroides cerca de la Tierra · NASA NeoWs"**. Las tres preguntas usan solo semanas completas (`semana_completa = true`), para no comparar semanas con días de menos:
+Dashboard **"Asteroides cerca de la Tierra · NASA NeoWs"** en Metabase (colección **Grupo 10 NasaAsteroides**), con tres preguntas. Las tres preguntas usan solo semanas completas (`semana_completa = true`), para no comparar semanas con días de menos:
 
 | # | Pregunta | Gráfico | Decisión que ayuda a tomar |
 |---|---|---|---|
@@ -26,9 +26,15 @@ Dashboard **"Asteroides cerca de la Tierra · NASA NeoWs"**. Las tres preguntas 
 | 2 | ¿Qué parte son de asteroides con órbita potencialmente peligrosa? | Barras (%) | Priorizar las semanas con más peligrosos |
 | 3 | ¿Qué tan cerca pasó el más cercano de cada semana? | Barras en distancias lunares, línea de referencia en 1 (= la Luna) | Detectar semanas con acercamientos inusualmente cercanos |
 
-Las consultas están en el NB06 (sección 3). El tablero no se versiona: las capturas están en `entregas/tablero/` y para la defensa se rehace con esas consultas.
+Las consultas están en el NB06 (sección 3) y están guardadas como preguntas en Metabase (base `warehouse`, tablas de gold en PostgreSQL); el dashboard las muestra juntas. El tablero no se versiona en el repositorio: estos gráficos muestran lo que devuelven esas tres preguntas al 09/12/2026 (13 semanas completas, del 07/09 al 30/11).
 
-> ⏳ Pendiente: armar el tablero cuando la cátedra conecte la base del grupo en Metabase, y agregar las capturas.
+![Acercamientos por semana](tablero/1_acercamientos_por_semana.png)
+
+![% con órbita potencialmente peligrosa](tablero/2_pct_peligrosos.png)
+
+![Acercamiento más cercano de cada semana](tablero/3_acercamiento_mas_cercano.png)
+
+Lectura: entre 31 y 50 acercamientos por semana, sin una tendencia clara; la parte de peligrosos varía entre 2,6 % y 26,8 %; el acercamiento más cercano del período fue en la semana del 30/11, a 3,1 distancias lunares.
 
 ## 3. Features
 
