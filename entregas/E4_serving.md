@@ -18,23 +18,27 @@ FROM grupo10.fct_neo_semanal ORDER BY semana DESC LIMIT 5;
 
 ## 2. Tablero en Metabase
 
-Dashboard **"Asteroides cerca de la Tierra · NASA NeoWs"** en Metabase (colección **Grupo 10 NasaAsteroides**), con tres preguntas. Las tres preguntas usan solo semanas completas (`semana_completa = true`), para no comparar semanas con días de menos:
+Dashboard **"Asteroides cerca de la Tierra · NASA NeoWs"** en Metabase (colección **Grupo 10 NasaAsteroides**). Responde tres preguntas de negocio; todos los gráficos usan solo semanas completas (`semana_completa = true`), para no comparar semanas con días de menos:
 
-| # | Pregunta | Gráfico | Decisión que ayuda a tomar |
+| # | Pregunta | Dónde se responde | Decisión que ayuda a tomar |
 |---|---|---|---|
-| 1 | ¿Cuántos asteroides pasan cerca de la Tierra cada semana? ¿Está cambiando? | Líneas | Dimensionar el seguimiento: si sube la cantidad, hace falta más tiempo de observación |
-| 2 | ¿Qué parte son de asteroides con órbita potencialmente peligrosa? | Barras (%) | Priorizar las semanas con más peligrosos |
-| 3 | ¿Qué tan cerca pasó el más cercano de cada semana? | Barras en distancias lunares, línea de referencia en 1 (= la Luna) | Detectar semanas con acercamientos inusualmente cercanos |
+| 1 | ¿Cuántos asteroides pasan cerca de la Tierra cada semana? ¿Está cambiando? | Línea de acercamientos por semana y barras de variación semanal (verde si subió, rojo si bajó) | Dimensionar el seguimiento: si sube la cantidad, hace falta más tiempo de observación |
+| 2 | ¿Qué parte son de asteroides con órbita potencialmente peligrosa? | Barras apiladas por semana (peligrosa / no peligrosa) | Priorizar las semanas con más peligrosos |
+| 3 | ¿Qué tan cerca pasó el más cercano de cada semana? | Barras en distancias lunares, con línea punteada en 1 (= la Luna) | Detectar semanas con acercamientos inusualmente cercanos |
 
-Las consultas están en el NB06 (sección 3) y están guardadas como preguntas en Metabase (base `warehouse`, tablas de gold en PostgreSQL); el dashboard las muestra juntas. El tablero no se versiona en el repositorio: estos gráficos muestran lo que devuelven esas tres preguntas al 09/12/2026 (13 semanas completas, del 07/09 al 30/11).
+Arriba, cuatro indicadores resumen el período: acercamientos registrados, promedio por semana, % con órbita peligrosa y el acercamiento más cercano (en distancias lunares). Abajo, una tarjeta de texto explica cómo leer el tablero (fuente y frecuencia de carga, por qué solo semanas completas, qué significa "órbita peligrosa" y qué es una distancia lunar).
+
+Las consultas salen de la sección 3 del NB06 y están guardadas como preguntas en Metabase (base `warehouse`, tabla `grupo10.fct_neo_semanal` en PostgreSQL). Los indicadores y gráficos se recalculan cada vez que el DAG publica gold. El tablero no se versiona en el repositorio: estos gráficos reproducen lo que devuelven esas preguntas al 10/12/2026 (13 semanas completas, del 07/09 al 30/11).
 
 ![Acercamientos por semana](tablero/1_acercamientos_por_semana.png)
 
-![% con órbita potencialmente peligrosa](tablero/2_pct_peligrosos.png)
+![Acercamientos por semana según su órbita](tablero/4_acercamientos_segun_orbita.png)
+
+![Variación semanal de acercamientos](tablero/5_variacion_semanal.png)
 
 ![Acercamiento más cercano de cada semana](tablero/3_acercamiento_mas_cercano.png)
 
-Lectura: entre 31 y 50 acercamientos por semana, sin una tendencia clara; la parte de peligrosos varía entre 2,6 % y 26,8 %; el acercamiento más cercano del período fue en la semana del 30/11, a 3,1 distancias lunares.
+Lectura: 510 acercamientos en 13 semanas (39,2 por semana), entre 31 y 50 por semana y sin una tendencia clara: la variación alterna subas y bajas de hasta ±39 %. El 12 % son de asteroides con órbita peligrosa; la semana del 12/10 tuvo más (11 de 41). El acercamiento más cercano del período fue en la semana del 30/11, a 3,1 distancias lunares: ninguno pasó más cerca que la Luna.
 
 ## 3. Features
 
