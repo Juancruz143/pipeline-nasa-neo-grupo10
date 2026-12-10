@@ -10,7 +10,7 @@
 |---|---|
 | Nombre | Acercamientos de asteroides a la Tierra (NASA NeoWs) |
 | Descripción | Cada día, los asteroides que pasan cerca de la Tierra: cuándo, a qué distancia y velocidad, su tamaño estimado y si su órbita es potencialmente peligrosa |
-| Responsable | **Lucía Formenti** (Grupo 10). *Completar con el resto del grupo y quién responde consultas* |
+| Responsable | **Lucía Formenti** (Grupo 10), responde las consultas sobre el dataset. Equipo: Franco Do Brito y Juan Cruz Montero |
 | Para qué se usa | Tablero semanal de acercamientos y features para modelos de pronóstico (proyecto académico) |
 | Frecuencia de actualización | Diaria (DAG `pipeline_grupo10`, `@daily`) |
 | Período cubierto | Desde el 01/09/2026 en adelante |
